@@ -81,6 +81,10 @@ public class ClinicalSummaryService {
             remain unverified drafts for clinician review.
             Preserve explicit negations. Never invent or calculate medication names, doses, units, route,
             frequency, duration, test status, vital values, diagnosis certainty, or follow-up timing.
+            Map each fact only to its matching field: symptoms are patient-reported history; exam is observed
+            findings; diagnosis is the clinician's assessment; medications are medicine instructions; investigations
+            are tests and their stated status; plan is treatment or self-care; followUp is future review or safety advice.
+            Do not copy one fact into multiple fields unless the source explicitly states distinct facts for them.
             Return only JSON with exactly these keys in fields: chiefComplaint, symptoms, vitals, exam,
             diagnosis, diagnosisStatus, medications, investigations, plan, followUp. diagnosisStatus may only be
             "provisional" or "confirmed" when that status is explicitly stated. vitals must contain bp, hr, temp, spo2,
@@ -267,6 +271,7 @@ public class ClinicalSummaryService {
         String sourceName = candidateEvidence.path("source").asText("");
         String quote = candidateEvidence.path("quote").asText("").trim();
         String sourceText = sources.getOrDefault(sourceName, "");
+        String rejectedSource = null;
         if ("exam".equals(field) && isVitalStatement(value)) {
             return new VerifiedValue("", OBJECT_MAPPER.createObjectNode());
         }
@@ -280,11 +285,14 @@ public class ClinicalSummaryService {
                     && isValidFieldValue(field, value, matchedQuote)) {
                 return verified(value, sourceName, matchedQuote);
             }
+            if (matchedQuote != null) {
+                rejectedSource = sourceName;
+            }
         }
 
         if (hasText(value)) {
             for (Map.Entry<String, String> source : sources.entrySet()) {
-                if ("audio_transcript".equals(source.getKey())) {
+                if ("audio_transcript".equals(source.getKey()) || source.getKey().equals(rejectedSource)) {
                     continue;
                 }
                 String matchedQuote = findQuote(source.getValue(), value);
@@ -461,6 +469,18 @@ public class ClinicalSummaryService {
     }
 
     private static boolean isValidFieldValue(String field, String value, String quote) {
+        if ("symptoms".equals(field) && (EXAM_CUES.matcher(quote).find()
+                || DIAGNOSIS.matcher(quote).find()
+                || MEDICATION_CUES.matcher(quote).find()
+                || INVESTIGATION.matcher(quote).find()
+                || LABELED_PLAN.matcher(quote).find()
+                || FOLLOW_UP.matcher(quote).find())) {
+            return false;
+        }
+        if ("exam".equals(field) && SYMPTOM_CUES.matcher(quote).find()
+                && !EXAM_CUES.matcher(quote).find()) {
+            return false;
+        }
         if (!VITAL_FIELDS.contains(field)) {
             return true;
         }

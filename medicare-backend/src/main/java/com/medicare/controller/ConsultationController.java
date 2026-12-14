@@ -293,8 +293,6 @@ public class ConsultationController {
                                 .findById(id)
                                 .orElseThrow(() -> new NotFoundException(
                                                 "Consultation not found"));
-
-                Doctor currentDoctor = currentUserService.getCurrentDoctor();
                 Appointment appointment = findExistingAppointment(consultation);
 
                 // Repair legacy consultations before authorization. New bookings already

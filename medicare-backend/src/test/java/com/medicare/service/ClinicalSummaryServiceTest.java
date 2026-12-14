@@ -194,6 +194,46 @@ class ClinicalSummaryServiceTest {
     }
 
     @Test
+    void doesNotMapDiagnosisEvidenceToSymptoms() throws Exception {
+        ObjectMapper mapper = new ObjectMapper();
+        ObjectNode draft = mapper.createObjectNode();
+        ObjectNode fields = draft.putObject("fields");
+        fields.put("symptoms", "viral infection");
+        ObjectNode evidence = draft.putObject("evidence");
+        evidence.putObject("symptoms").put("source", "doctor_audio")
+                .put("quote", "My assessment is viral infection.");
+
+        ObjectNode response = mapper.createObjectNode();
+        response.putObject("message").put("content", mapper.writeValueAsString(draft));
+        byte[] responseBytes = mapper.writeValueAsBytes(response);
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/api/chat", exchange -> {
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, responseBytes.length);
+            exchange.getResponseBody().write(responseBytes);
+            exchange.close();
+        });
+        server.start();
+
+        try {
+            MockEnvironment environment = new MockEnvironment()
+                    .withProperty("medicare.ai.summary.ollama.url",
+                            "http://127.0.0.1:" + server.getAddress().getPort() + "/api/chat")
+                    .withProperty("medicare.ai.summary.ollama.model", "test-model");
+            ClinicalSummaryService service = new ClinicalSummaryService(environment);
+            Map<String, Object> result = service.summarize(Map.of(
+                    "consultation", Map.of(), "transcript", "Doctor: My assessment is viral infection.",
+                    "handwritten", "", "notes", ""));
+            var fieldsResult = (com.fasterxml.jackson.databind.JsonNode) result.get("fields");
+
+            assertEquals("", fieldsResult.path("symptoms").asText());
+            assertEquals("viral infection", fieldsResult.path("diagnosis").asText());
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
     void fillsOnlyExplicitFieldsWhenModelLeavesThemEmpty() throws Exception {
         ObjectMapper mapper = new ObjectMapper();
         ObjectNode draft = mapper.createObjectNode();

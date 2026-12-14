@@ -39,19 +39,24 @@ Vite proxies `/api` to `http://localhost:8080`, so the browser calls the same AP
 
 ## Database
 
-The included backend uses MySQL:
+The backend uses MySQL. Configure these variables in the environment used to launch the backend or in the supported local `.env` file:
 
-- Host: `localhost`
-- Port: `3306`
-- Database: `medicare_db`
-- Username: `root`
-- Set `MYSQL_PASSWORD` in your existing local `.env` file; Git ignores this file.
-- Set `SEED_USER_PASSWORD` to the initial password used when an administrator onboards a doctor.
+- `MYSQL_URL` (optional): JDBC URL. Defaults to `jdbc:mysql://localhost:3306/medicare_db?createDatabaseIfNotExist=true&sslMode=REQUIRED&serverTimezone=UTC`.
+- `MYSQL_USERNAME` (required): MySQL username.
+- `MYSQL_PASSWORD` (required): MySQL password.
+- `MEDICARE_JWT_SECRET` (required): Base64-encoded JWT secret that decodes to at least 32 bytes.
 
-## Clear Local Data
+The current Hibernate setting defaults to `HIBERNATE_DDL_AUTO=update`. For production, configure and test a migration tool such as Flyway or Liquibase before switching Hibernate to `validate`.
 
-`medicare-backend/clear-local-demo-data.sql` deletes all rows from the MediCare tables in the currently selected MySQL schema, including every user account. Back up the local database and verify the selected schema before running it. The script is manual and is never run by the application. The backend no longer creates demo users or clinical records at startup; provision real local accounts before signing in again.
+Never commit credentials or JWT secrets to Git.
 
+## Doctor onboarding
+
+When an administrator creates a doctor, `AdminService.addDoctor()` reads `SEED_USER_PASSWORD`. Configure this property in the backend environment or supported `.env` file before creating doctors. The value must not be blank.
+
+The backend hashes the initial password with BCrypt. This setting is used for doctor onboarding; it does not mean demo users are automatically created at startup.
+
+Use a strong, unique password and do not commit it to Git.
 ## Admin patient registration
 
 The Admin -> Patients screen now has **Register Patient**. It calls:

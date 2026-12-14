@@ -66,9 +66,6 @@ public class DoctorService {
                 long activePatientCount = patientRepository.findAll().stream()
                                 .filter(patient -> "Active".equalsIgnoreCase(patient.getStatus()))
                                 .count();
-                long completedConsultations = doctorConsults.stream()
-                                .filter(c -> "Completed".equalsIgnoreCase(c.getStatus()))
-                                .count();
                 long aiAssisted = doctorConsults.stream()
                                 .filter(c -> c.getAiStateJson() != null && !c.getAiStateJson().isBlank()).count();
                 long followUpsDue = doctorAppts.stream().filter(a -> "Scheduled".equalsIgnoreCase(a.getStatus()))
